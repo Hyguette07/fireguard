@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             Int           @id @default(autoincrement())
+  name           String
+  email          String        @unique
+  passwordHash   String
+  role           Role          @default(STAFF)
+  isActive       Boolean       @default(true)
+  resetToken     String?
+  resetExpiresAt DateTime?
+  lastLoginAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  auditLogs      AuditLog[]
+  notifications  Notification[]
+}
+
+model Customer {
+  id            Int             @id @default(autoincrement())
+  companyName   String
+  contactName   String
+  email         String          @unique
+  phone         String?
+  address       String?
+  complianceStatus ComplianceStatus @default(COMPLIANT)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  extinguishers Extinguisher[]
+  maintenance   MaintenanceRecord[]
+  notifications Notification[]
+}
+
+model Extinguisher {
+  id              Int                 @id @default(autoincrement())
+  serialNumber    String              @unique
+  type            String
+  location        String
+  manufacturer    String?
+  model           String?
+  capacity        String?
+  installedAt     DateTime?
+  lastServicedAt  DateTime?
+  nextMaintenanceAt DateTime?
+  expiryDate      DateTime
+  status          ExtinguisherStatus  @default(ACTIVE)
+  qrCode          String?
+  notes           String?
+  customerId      Int
+  customer        Customer            @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  maintenance     MaintenanceRecord[]
+  notifications   Notification[]
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+}
+
+model MaintenanceRecord {
+  id             Int               @id @default(autoincrement())
+  extinguisherId Int
+  customerId     Int
+  scheduledAt    DateTime
+  completedAt    DateTime?
+  status         MaintenanceStatus @default(SCHEDULED)
+  technician     String?
+  notes          String?
+  cost           Decimal?          @db.Decimal(10, 2)
+  extinguisher   Extinguisher      @relation(fields: [extinguisherId], references: [id], onDelete: Cascade)
+  customer       Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+}
+
+model Notification {
+  id             Int                 @id @default(autoincrement())
+  type           NotificationType
+  channel        NotificationChannel @default(IN_APP)
+  title          String
+  message        String
+  isRead         Boolean             @default(false)
+  sentAt         DateTime?
+  customerId     Int?
+  userId         Int?
+  extinguisherId Int?
+  customer       Customer?           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  user           User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  extinguisher   Extinguisher?       @relation(fields: [extinguisherId], references: [id], onDelete: Cascade)
+  createdAt      DateTime            @default(now())
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  action      String
+  entity      String
+  entityId    String?
+  description String
+  ipAddress   String?
+  userAgent   String?
+  userId      Int?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+}
+
+model NotificationRule {
+  id              Int      @id @default(autoincrement())
+  name            String
+  daysBeforeExpiry Int
+  emailEnabled    Boolean  @default(true)
+  smsEnabled      Boolean  @default(false)
+  inAppEnabled    Boolean  @default(true)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model AppSetting {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum Role {
+  SUPER_ADMIN
+  STAFF
+  CUSTOMER
+}
+
+enum ExtinguisherStatus {
+  ACTIVE
+  EXPIRING_SOON
+  CRITICAL
+  EXPIRED
+  MAINTENANCE_DUE
+}
+
+enum MaintenanceStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationType {
+  EXPIRY
+  MAINTENANCE
+  COMPLIANCE
+  SECURITY
+  SYSTEM
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+}
+
+enum ComplianceStatus {
+  COMPLIANT
+  AT_RISK
+  NON_COMPLIANT
+}
